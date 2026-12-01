@@ -177,6 +177,23 @@ function cargarNpsTecnicos() {
 // Cruce por RUT. Suma productos de Instala y de Repara por separado y cuenta
 // los dias distintos trabajados. Devuelve { mapa por RUT normalizado, periodo }.
 async function cargarProductividad() {
+  // Desde diciembre de 2026: calculada desde TOA (SQL), igual que el Portal Supervisor. Interruptor: lib/produccion_sql.json.
+  try {
+    const PS = require('C:/Bases_Tigo/portal-supervisor/lib/produccion_sql.js');
+    const datos = (MODO === 'prueba' || PS.CFG.publicar === true) ? PS.cargar() : null;
+    if (datos) {
+      const mes = datos.hasta.slice(0, 7), mapa = {};
+      for (const x of datos.filas) {
+        if (!x.f.startsWith(mes)) continue;
+        const m = (mapa[rutInterno(x.rut)] = mapa[rutInterno(x.rut)] || { instala: 0, repara: 0, total: 0, dias: new Set() });
+        m[x.tipo === 'Instala' ? 'instala' : 'repara'] += x.p; m.total += x.p; m.dias.add(x.d);
+      }
+      for (const m of Object.values(mapa)) { m.dias = m.dias.size; m.prodDia = +(m.total / m.dias).toFixed(2); }
+      const nombres = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+      console.log('Productividad cargada desde TOA (SQL), hasta el', datos.hasta, '(' + Object.keys(mapa).length + ' tecnicos)');
+      return { mapa, periodo: nombres[Number(mes.slice(5)) - 1] + ' ' + mes.slice(0, 4) };
+    }
+  } catch (err) { console.log('AVISO: produccion SQL no disponible (' + err.message + '); se usa el INF.'); }
   // Fuente nueva (19-11-2026): el INF de MSA de toda COBRA (hoja BASE_MES_ PAIS), el mismo que usa la pagina Produccion del Portal Supervisor.
   // Asi los tecnicos del norte tambien tienen productividad. Si no esta, se usa el INF de Punta Arenas de baremosTigo como antes.
   const DIR_MSA = path.join(process.env.USERPROFILE || 'C:/Users/jvodn', 'OneDrive - COBRA CHILE SERVICIOS S.A', 'Archivos de Francisco Flores Villegas - JVK');
@@ -615,17 +632,23 @@ async function main() {
   const npsData = cargarNpsTecnicos();
   asignarNps(personas, npsData);
   // Repetido del mes (indicador nuevo): visitas del mes del tecnico y las que volvieron a fallar dentro del mismo mes. Sin datos del cliente.
-  let repMes = {};
+  let repMes = {}, accesosMes = {};
   try {
     const cfgZonas = JSON.parse(fs.readFileSync(path.join(DIR_SUPERVISOR, 'agencias_norte.json'), 'utf8'));
-    const rm = require(path.join(DIR_SUPERVISOR, 'lib', 'repetido_mes.js')).repetidoMes(cfgZonas, new Date(), 4);
-    if (rm) repMes = rm.porRut;
+    const { repetidoMes } = require(path.join(DIR_SUPERVISOR, 'lib', 'repetido_mes.js'));
+    const hoyRm = new Date();
+    const rm = repetidoMes(cfgZonas, hoyRm, 4);
+    // 01-12-2026: al empezar el mes casi nadie tiene visitas y se perdia el acceso de 23 tecnicos. El acceso considera tambien
+    // el mes anterior; el indicador muestra el mes anterior solo mientras el mes nuevo no tenga ninguna visita.
+    const rmAnt = repetidoMes(cfgZonas, new Date(hoyRm.getFullYear(), hoyRm.getMonth(), 0, 12), 4);
+    if (rm) repMes = rm.visitasMes ? rm.porRut : (rmAnt ? rmAnt.porRut : {});
+    accesosMes = { ...(rmAnt ? rmAnt.porRut : {}), ...(rm ? rm.porRut : {}) };
   } catch (e) { console.log('Repetido del mes: sin datos (' + e.message + ')'); }
   // Tecnico Cobra con visitas este mes que aun no esta en los informes de Repetido/Infancia (por ejemplo, uno recien contratado): tambien recibe su ID.
-  const nuevos = Object.entries(repMes).filter(([rut]) => !personas.some((p) => p.rut === rut))
+  const nuevos = Object.entries(accesosMes).filter(([rut]) => !personas.some((p) => p.rut === rut))
     .map(([rut, x]) => ({ rut, nombre: x.nombre, agencia: x.agencia, zona: x.zona, reincidencias: null, infancia: null, productividad: prodMapa[rut] || null, nuevoPorVisitas: true }));
   if (nuevos.length) { asignarNps(nuevos, npsData); personas.push(...nuevos); console.log('Tecnicos con acceso por visitas (sin reclamos aun): ' + nuevos.length); }
-  personas.forEach((p) => { const x = repMes[p.rut]; if (x && x.zona) p.zona = x.zona; });
+  personas.forEach((p) => { const x = accesosMes[p.rut]; if (x && x.zona) p.zona = x.zona; });
   personas.forEach((p) => { const x = repMes[p.rut]; p.repMes = x ? { total: x.total, reincidencias: x.reincidencias, tasa: x.tasa, diasPromedio: x.diasPromedio, causaFrecuente: x.causaFrecuente, causaFrecuenteCasos: x.causaFrecuenteCasos, casos: x.casos } : null; });
   console.log('Repetido del mes: ' + personas.filter((p) => p.repMes).length + ' tecnicos con visitas este mes');
 
