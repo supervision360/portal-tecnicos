@@ -510,6 +510,18 @@ tr.detalle td{ background:var(--panel-2); }
   }
   .pasos-ios{ margin:8px 0 0; padding-left:20px; font-size:15px; line-height:1.7; }
 </style>
+<style>
+  .com-grilla{ display:grid; grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr)); gap:10px; }
+  .com-doc{ display:flex; gap:12px; padding:10px; background:#fff; border:1px solid #e3e8f1; border-radius:10px; text-decoration:none; color:#1c2536; text-align:left; }
+  .com-doc img{ width:56px; height:74px; object-fit:cover; object-position:top; border-radius:5px; background:#003575; flex:none; }
+  .com-doc b{ display:block; font-weight:600; font-size:13.5px; line-height:1.35; color:#003575; }
+  .com-doc small{ display:block; font-size:11.5px; color:#6b7385; margin-top:3px; }
+  .com-doc em{ display:inline-block; margin-top:5px; font:700 10.5px/1.6 inherit; font-style:normal; font-size:10.5px; font-weight:700; background:#f0a500; color:#2b1d00; border-radius:5px; padding:0 7px; }
+  .com-doc em.gris{ background:#59606e; color:#fff; }
+  .com-doc.viejo img{ filter:grayscale(1); opacity:.6; }
+  .com-mas{ margin-top:12px; } .com-mas summary{ cursor:pointer; font-size:13px; font-weight:600; color:#003575; margin-bottom:10px; }
+  .com-vacio{ font-size:13.5px; }
+</style>
 </head>
 <body>
 
@@ -608,9 +620,7 @@ tr.detalle td{ background:var(--panel-2); }
       <div class="report-card panel" id="seccionNps"></div>
       <div class="report-card panel" id="seccionComunicados">
         <div class="cabecera"><span class="icono">📢</span><h2>Comunicados</h2></div>
-        <div class="comunicados-embed">
-          <iframe src="https://drive.google.com/embeddedfolderview?id=1QAMz_gPdQk7LzfTTxzMq7H5MUmIcpCwN#grid" loading="lazy" title="Comunicados"></iframe>
-        </div>
+        <div id="listaComunicados"><p class="com-vacio">Cargando comunicados…</p></div>
       </div>
     </div>
   </div>
@@ -1051,6 +1061,33 @@ document.getElementById('logoutBtn').addEventListener('click', () => {
 });
 
 // ---------- Campanita de avisos (comunicados, videos nuevos, cambios) ----------
+// ---------- Comunicados de la carpeta unica de Drive (los publica la Academia cada 30 min) ----------
+const URL_COMUNICADOS = 'https://calidad-cobra.github.io/academia-tecnica/comunicados.json';
+async function leerComunicados() {
+  try {
+    const r = await fetch(URL_COMUNICADOS + '?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return [];
+    return (await r.json()).flatMap((c) => c.archivos || []).filter((f) => f.tipo === 'archivo');
+  } catch (e) { return []; }
+}
+const comReciente = (f) => !f.reemplazado && f.alta && Date.now() - new Date(f.alta + 'T00:00') < 30 * 864e5;
+const comEnlace = (f) => 'https://drive.google.com/file/d/' + encodeURIComponent(f.id) + '/view';
+async function juntarAvisos(urlManual) {
+  let manual = [];
+  try { const r = await fetch(urlManual, { cache: 'no-store' }); if (r.ok) manual = (await r.json()).avisos || []; } catch (e) { /* sin avisos manuales */ }
+  const docs = (await leerComunicados()).filter(comReciente).map((f) => ({ id: 'com-' + f.id, fecha: f.alta, tipo: 'comunicado', titulo: f.nombre || f.titulo, enlace: comEnlace(f) }));
+  return docs.concat(manual).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).slice(0, 10);
+}
+async function pintarComunicados() {
+  const caja = document.getElementById('listaComunicados');
+  if (!caja) return;
+  const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const docs = await leerComunicados();
+  if (!docs.length) { caja.innerHTML = '<p class="com-vacio">No se pudieron cargar los comunicados. <a href="https://drive.google.com/drive/folders/1eVxac1XQ-fVANQ2nmJiGfuwhxAig5S9F" target="_blank" rel="noopener">Abrir la carpeta</a></p>'; return; }
+  const fila = (f) => '<a class="com-doc' + (f.reemplazado ? ' viejo' : '') + '" href="' + comEnlace(f) + '" target="_blank" rel="noopener"><img src="https://drive.google.com/thumbnail?id=' + encodeURIComponent(f.id) + '&sz=w160" alt="" loading="lazy"><span><b>' + esc(f.nombre || f.titulo) + '</b><small>' + esc((f.iso || '').split('-').reverse().join('-')) + (f.tema ? ' · ' + esc(f.tema) : '') + '</small>' + (f.reemplazado ? '<em class="gris">' + esc(f.reemplazado) + '</em>' : comReciente(f) ? '<em>Nuevo</em>' : '') + '</span></a>';
+  caja.innerHTML = '<div class="com-grilla">' + docs.slice(0, 6).map(fila).join('') + '</div>' + (docs.length > 6 ? '<details class="com-mas"><summary>Ver los ' + docs.length + ' comunicados</summary><div class="com-grilla">' + docs.slice(6).map(fila).join('') + '</div></details>' : '');
+}
+pintarComunicados();
 // La lista sale de avisos.json (la arma reportes/generar_avisos.js). Cada aviso nuevo se marca con el
 // numerito rojo hasta que el tecnico abre la campanita; lo que ya vio se guarda solo en su telefono.
 (function () {
@@ -1085,10 +1122,7 @@ document.getElementById('logoutBtn').addEventListener('click', () => {
 
   window.iniciarAvisos = async function () {
     try {
-      const r = await fetch('avisos.json', { cache: 'no-store' });
-      if (!r.ok) return;
-      const j = await r.json();
-      avisos = (j.avisos || []).slice(0, 10);
+      avisos = await juntarAvisos('avisos.json');
       const vistos = new Set(leerVistos());
       nuevos = new Set(avisos.filter((a) => !vistos.has(a.id)).map((a) => a.id));
       dibujar();
