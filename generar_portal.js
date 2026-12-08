@@ -308,7 +308,7 @@ function analizarReincidencias(csvPath) {
   // Mismos criterios que Supervisor: agencia SUR, tecnologia FO, empresa
   // COBRA, sin tecnicos "PTA", y sin ciertas claves de cierre no validas
   // (derivadas de rdy_prd_cat_nivel_2_sol).
-  const AGENCIAS_VALIDAS = ['COYHAIQUE', 'PUNTA ARENAS'];
+  const AGENCIAS_VALIDAS = ['ARICA', 'IQUIQUE', 'ANTOFAGASTA', 'CALAMA', 'COPIAPO', 'LA SERENA', 'OVALLE', 'LOS ANDES', 'QUILLOTA', 'QUILPUE', 'VINA DEL MAR', 'VIÑA DEL MAR', 'VALPARAISO', 'SAN ANTONIO'];   // zona norte (07-12-2026)
   const CLAVES_CIERRE_EXCLUIDAS = ['913', 'F20', 'F23', '561', 'A12', 'B01', 'B36', 'I50'];
   function tecnologiaFila(r) {
     return (r['toa_piv_tecnologia'] === 'FO' || r['toa_piv_descripcion'] === 'FO') ? 'FO' : r['toa_piv_tecnologia'];
@@ -383,7 +383,7 @@ function analizarInfancia(csvPath) {
   // Mismos criterios que Supervisor: solo agencias de la zona SUR, solo filas
   // de la empresa COBRA, y se descartan tecnicos "PTA" (placeholders que han
   // aparecido sueltos en el archivo origen).
-  const AGENCIAS_VALIDAS = ['COYHAIQUE', 'PUNTA ARENAS'];
+  const AGENCIAS_VALIDAS = ['ARICA', 'IQUIQUE', 'ANTOFAGASTA', 'CALAMA', 'COPIAPO', 'LA SERENA', 'OVALLE', 'LOS ANDES', 'QUILLOTA', 'QUILPUE', 'VINA DEL MAR', 'VIÑA DEL MAR', 'VALPARAISO', 'SAN ANTONIO'];   // zona norte (07-12-2026)
   const rows = leerCsv(csvPath).filter((r) =>
     AGENCIAS_VALIDAS.includes((r['toa_xa_original_agency'] || '').trim()) &&
     (r['toa_xr_company_name'] || '').trim().toUpperCase() === 'COBRA' &&

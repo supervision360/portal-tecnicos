@@ -15,7 +15,10 @@ async function main() {
   const html = fs.readFileSync(path.join(base, 'privado', 'index.html'), 'utf8');
   const m = html.match(/^const DATA = (.+);\r?$/m);
   if (!m) throw new Error('privado/index.html no trae el bloque de datos');
-  const tecnicos = JSON.parse(m[1]).tecnicos || {};
+  // 07-12-2026: sin Punta Arenas ni Coyhaique (termino de contrato). La carga borra de Supabase
+  // a quien no venga en la lista, asi que pierden el acceso a sus datos.
+  const tecnicos = Object.fromEntries(Object.entries(JSON.parse(m[1]).tecnicos || {})
+    .filter(([, t]) => !/punta.?arenas|co[iy]haique|natales|porvenir/i.test(t.agencia)));
   const n = Object.keys(tecnicos).length;
   if (!n) throw new Error('privado/index.html no trae tecnicos; no se sube nada');
   const cfg = configSupabase();
