@@ -1071,7 +1071,7 @@ async function leerComunicados() {
   } catch (e) { return []; }
 }
 const comReciente = (f) => !f.reemplazado && f.alta && Date.now() - new Date(f.alta + 'T00:00') < 30 * 864e5;
-const comEnlace = (f) => 'https://drive.google.com/file/d/' + encodeURIComponent(f.id) + '/view';
+const comEnlace = (f) => f.url || 'https://drive.google.com/file/d/' + encodeURIComponent(f.id) + '/view';
 async function juntarAvisos(urlManual) {
   let manual = [];
   try { const r = await fetch(urlManual, { cache: 'no-store' }); if (r.ok) manual = (await r.json()).avisos || []; } catch (e) { /* sin avisos manuales */ }
@@ -1084,7 +1084,7 @@ async function pintarComunicados() {
   const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const docs = await leerComunicados();
   if (!docs.length) { caja.innerHTML = '<p class="com-vacio">No se pudieron cargar los comunicados. <a href="https://drive.google.com/drive/folders/1eVxac1XQ-fVANQ2nmJiGfuwhxAig5S9F" target="_blank" rel="noopener">Abrir la carpeta</a></p>'; return; }
-  const fila = (f) => '<a class="com-doc' + (f.reemplazado ? ' viejo' : '') + '" href="' + comEnlace(f) + '" target="_blank" rel="noopener"><img src="https://drive.google.com/thumbnail?id=' + encodeURIComponent(f.id) + '&sz=w160" alt="" loading="lazy"><span><b>' + esc(f.nombre || f.titulo) + '</b><small>' + esc((f.iso || '').split('-').reverse().join('-')) + (f.tema ? ' · ' + esc(f.tema) : '') + '</small>' + (f.reemplazado ? '<em class="gris">' + esc(f.reemplazado) + '</em>' : comReciente(f) ? '<em>Nuevo</em>' : '') + '</span></a>';
+  const fila = (f) => '<a class="com-doc' + (f.reemplazado ? ' viejo' : '') + '" href="' + comEnlace(f) + '" target="_blank" rel="noopener"><img src="' + (f.miniatura || 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(f.id) + '&sz=w160') + '" alt="" loading="lazy"><span><b>' + esc(f.nombre || f.titulo) + '</b><small>' + esc((f.iso || '').split('-').reverse().join('-')) + (f.tema ? ' · ' + esc(f.tema) : '') + '</small>' + (f.reemplazado ? '<em class="gris">' + esc(f.reemplazado) + '</em>' : comReciente(f) ? '<em>Nuevo</em>' : '') + '</span></a>';
   caja.innerHTML = '<div class="com-grilla">' + docs.slice(0, 6).map(fila).join('') + '</div>' + (docs.length > 6 ? '<details class="com-mas"><summary>Ver los ' + docs.length + ' comunicados</summary><div class="com-grilla">' + docs.slice(6).map(fila).join('') + '</div></details>' : '');
 }
 pintarComunicados();
