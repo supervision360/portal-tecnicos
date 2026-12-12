@@ -801,7 +801,7 @@ async function leerComunicados() {
   try {
     const r = await fetch(URL_COMUNICADOS + '?t=' + Date.now(), { cache: 'no-store' });
     if (!r.ok) return [];
-    return (await r.json()).flatMap((c) => c.archivos || []).filter((f) => f.tipo === 'archivo');
+    return (await r.json()).flatMap((c) => c.archivos || []).filter((f) => f.tipo === 'archivo' && f.solo !== 'supervision');
   } catch (e) { return []; }
 }
 const comReciente = (f) => !f.reemplazado && f.alta && Date.now() - new Date(f.alta + 'T00:00') < 30 * 864e5;
